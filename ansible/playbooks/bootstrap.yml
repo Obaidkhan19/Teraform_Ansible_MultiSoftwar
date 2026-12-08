@@ -1,0 +1,12 @@
+---
+- name: Wait for first boot
+  hosts: hospitals
+  gather_facts: false
+  tasks:
+    - name: Wait for trusted SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 240
+
+    - name: Wait for cloud-init
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false

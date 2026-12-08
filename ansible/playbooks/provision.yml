@@ -1,0 +1,8 @@
+---
+- name: Install runtime and prepare persistent storage
+  hosts: hospitals
+  become: true
+  roles:
+    - common
+    - storage
+    - dotnet

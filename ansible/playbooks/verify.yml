@@ -1,0 +1,31 @@
+---
+- name: Verify SQLite mount and local application
+  hosts: hospitals
+  become: true
+  tasks:
+    - name: Read data filesystem source
+      ansible.builtin.command: "findmnt --mountpoint {{ hospital_mount }} --noheadings --output SOURCE"
+      register: hospital_verify_mount
+      changed_when: false
+
+    - name: Resolve expected data device
+      ansible.builtin.command: "readlink -f /dev/disk/by-id/virtio-{{ hospital_serial }}"
+      register: hospital_verify_device
+      changed_when: false
+
+    - name: Check that the retained disk backs the mount
+      ansible.builtin.assert:
+        that: hospital_verify_mount.stdout == hospital_verify_device.stdout
+
+    - name: Check SQLite integrity
+      ansible.builtin.command: "sqlite3 -readonly {{ hospital_mount }}/db/hospital.db 'PRAGMA quick_check;'"
+      register: hospital_sqlite_check
+      changed_when: false
+      failed_when: hospital_sqlite_check.stdout != 'ok'
+
+    - name: Check Kestrel health
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5000/healthz
+        return_content: true
+      register: hospital_health
+      failed_when: hospital_health.content | trim != 'ok'

@@ -1,0 +1,4 @@
+---
+hospital_mount: /srv/hospital-data
+hospital_artifacts: "{{ playbook_dir }}/../../.local/publish"
+hospital_certificates: "{{ playbook_dir }}/../../.local/pki"

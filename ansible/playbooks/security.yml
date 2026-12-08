@@ -1,0 +1,7 @@
+---
+- name: Restrict guest network and SSH
+  hosts: hospitals
+  become: true
+  roles:
+    - firewall
+    - security

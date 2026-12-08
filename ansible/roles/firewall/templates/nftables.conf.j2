@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+flush ruleset
+table inet hospital_guest {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        meta nfproto ipv6 drop
+        ct state established,related accept
+        iifname "lab0" ip saddr {{ hospital_gateway }} tcp dport { 22, 80, 443, 9100 } accept
+    }
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+    chain output {
+        type filter hook output priority filter; policy accept;
+        oifname != "lo" meta nfproto ipv6 drop
+    }
+}

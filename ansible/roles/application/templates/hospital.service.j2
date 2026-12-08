@@ -1,0 +1,23 @@
+[Unit]
+Description=Hospital dashboard
+After=network.target
+RequiresMountsFor={{ hospital_mount }}
+ConditionPathIsMountPoint={{ hospital_mount }}
+
+[Service]
+User=hospital
+Group=hospital
+WorkingDirectory=/opt/hospital
+Environment=ASPNETCORE_ENVIRONMENT=Production
+ExecStart=/usr/bin/dotnet /opt/hospital/Hospital.dll
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={{ hospital_mount }}/db
+
+[Install]
+WantedBy=multi-user.target

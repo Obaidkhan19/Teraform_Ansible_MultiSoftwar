@@ -1,0 +1,4 @@
+---
+- name: Install the ASP.NET Core runtime from Noble updates
+  ansible.builtin.apt:
+    name: aspnetcore-runtime-10.0

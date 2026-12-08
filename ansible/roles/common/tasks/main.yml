@@ -1,0 +1,13 @@
+---
+- name: Install guest utilities
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, sqlite3, e2fsprogs]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the application account
+  ansible.builtin.user:
+    name: hospital
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false

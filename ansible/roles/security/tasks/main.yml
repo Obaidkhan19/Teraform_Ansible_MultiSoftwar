@@ -1,0 +1,19 @@
+---
+- name: Install key-only SSH policy
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-hospital.conf
+    mode: '0644'
+    content: |
+      AuthenticationMethods publickey
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      AllowUsers labadmin
+      AllowTcpForwarding no
+      PermitTunnel no
+      X11Forwarding no
+  notify: Reload guest SSH
+
+- name: Validate SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false

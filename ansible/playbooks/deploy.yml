@@ -1,0 +1,10 @@
+---
+- name: Start hospital services
+  hosts: hospitals
+  become: true
+  serial: 1
+  roles:
+    - application
+    - tls
+    - nginx
+    - node_exporter

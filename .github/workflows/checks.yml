@@ -1,0 +1,54 @@
+name: Configuration checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.66.0
+      - name: Format, validate and lint
+        run: |
+          terraform fmt -check -recursive
+          for root in terraform/storage terraform/active terraform/examples/local-state; do
+            terraform -chdir="$root" init -backend=false -input=false
+            terraform -chdir="$root" validate
+            tflint --chdir="$root"
+          done
+      - name: Scan Terraform configuration
+        run: docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.76.2 config --exit-code 1 /repo/terraform
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'ansible-core>=2.20,<2.21' ansible-lint
+      - run: ansible-galaxy collection install -r ansible/requirements.yml
+      - name: Validate playbooks and generated monitoring
+        env:
+          ANSIBLE_CONFIG: ansible/ansible.cfg
+        run: |
+          for playbook in ansible/playbooks/*.yml; do ansible-playbook --syntax-check "$playbook"; done
+          ansible-lint --offline ansible/playbooks
+          python3 scripts/test-render.py
+          for script in scripts/*.sh; do bash -n "$script"; done
+          docker compose -f monitoring/compose.yml config --quiet
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build application/src -c Release
+      - run: dotnet test application/tests -c Release

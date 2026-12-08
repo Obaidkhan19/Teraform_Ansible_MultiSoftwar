@@ -1,0 +1,36 @@
+---
+- name: Install NGINX without starting package services
+  ansible.builtin.apt:
+    name: nginx
+    policy_rc_d: 101
+
+- name: Create the site cache directory
+  ansible.builtin.file:
+    path: /var/cache/nginx/hospital
+    owner: www-data
+    group: www-data
+    mode: "0750"
+    state: directory
+
+- name: Remove the package default site link on lab guests
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload hospital NGINX
+
+- name: Configure the hospital reverse proxy
+  ansible.builtin.template:
+    src: hospital.conf.j2
+    dest: /etc/nginx/conf.d/hospital.conf
+    mode: '0644'
+  notify: Reload hospital NGINX
+
+- name: Validate NGINX before starting or reloading
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable NGINX
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: started

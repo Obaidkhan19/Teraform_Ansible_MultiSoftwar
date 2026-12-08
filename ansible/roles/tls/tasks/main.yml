@@ -1,0 +1,12 @@
+---
+- name: Install signed host certificate and key
+  ansible.builtin.copy:
+    src: "{{ hospital_certificates }}/{{ hospital_hostname }}/{{ item.filename }}"
+    dest: "/etc/hospital/{{ item.filename }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {filename: server.crt, mode: '0644'}
+    - {filename: server.key, mode: '0600'}
+  notify: Reload hospital NGINX

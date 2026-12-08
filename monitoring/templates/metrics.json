@@ -1,0 +1,29 @@
+{
+  "summary": [
+    ["Scrape", "up", "none", "status"],
+    ["Uptime", "time() - node_boot_time_seconds", "s", "neutral"],
+    ["CPU", "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))", "percent", "used"],
+    ["Memory", "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)", "percent", "used"],
+    ["SQLite free", "node_filesystem_avail_bytes{mountpoint=\"/srv/hospital-data\"}", "bytes", "free"]
+  ],
+  "sections": [
+    ["CPU and load", [
+      ["CPU utilization", "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))", "percent"],
+      ["Load (1 minute)", "node_load1", "short"]
+    ]],
+    ["Memory", [
+      ["Used memory", "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "bytes"],
+      ["Available memory", "node_memory_MemAvailable_bytes", "bytes"]
+    ]],
+    ["Storage", [
+      ["OS usage", "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})", "percent"],
+      ["SQLite disk usage", "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/srv/hospital-data\"} / node_filesystem_size_bytes{mountpoint=\"/srv/hospital-data\"})", "percent"],
+      ["Read throughput", "rate(node_disk_read_bytes_total{device=~\"vda|vdb\"}[5m])", "Bps"],
+      ["Write throughput", "rate(node_disk_written_bytes_total{device=~\"vda|vdb\"}[5m])", "Bps"]
+    ]],
+    ["Network", [
+      ["Receive", "rate(node_network_receive_bytes_total{device=\"lab0\"}[5m])", "Bps"],
+      ["Transmit", "rate(node_network_transmit_bytes_total{device=\"lab0\"}[5m])", "Bps"]
+    ]]
+  ]
+}

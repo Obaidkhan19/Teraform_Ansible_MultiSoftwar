@@ -1,0 +1,5 @@
+---
+- name: Reload guest SSH
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded

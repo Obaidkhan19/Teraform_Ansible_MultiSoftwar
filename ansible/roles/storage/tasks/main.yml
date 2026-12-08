@@ -1,0 +1,55 @@
+---
+- name: Resolve only the expected virtio disk
+  ansible.builtin.command: "readlink -e /dev/disk/by-id/virtio-{{ hospital_serial }}"
+  register: storage_disk
+  changed_when: false
+
+- name: Inspect disk, partitions and mount points
+  ansible.builtin.command: "lsblk --json --output TYPE,FSTYPE,UUID,MOUNTPOINTS {{ storage_disk.stdout }}"
+  register: storage_disk_layout
+  changed_when: false
+
+- name: Inspect on-disk signatures
+  ansible.builtin.command: "wipefs --json {{ storage_disk.stdout }}"
+  register: storage_disk_signatures
+  changed_when: false
+
+- name: Identify the disk layout
+  ansible.builtin.set_fact:
+    storage_disk_info: "{{ (storage_disk_layout.stdout | from_json).blockdevices | first }}"
+    storage_signatures: "{{ (storage_disk_signatures.stdout | from_json).signatures }}"
+
+- name: Accept a blank disk or its expected whole-disk ext4 filesystem
+  ansible.builtin.assert:
+    that:
+      - storage_disk_info.type == 'disk'
+      - storage_disk_info.children | default([]) | length == 0
+      - storage_disk_info.mountpoints | reject('none') | difference([hospital_mount]) | length == 0
+      - (storage_disk_info.fstype is none and storage_signatures | length == 0)
+        or (storage_disk_info.fstype == 'ext4' and storage_signatures | map(attribute='type') | list == ['ext4'])
+
+- name: Initialize a blank lab data disk
+  ansible.builtin.command: "mkfs.ext4 -L hospital-data {{ storage_disk.stdout }}"
+  when: storage_signatures | length == 0
+  changed_when: true
+
+- name: Read the filesystem UUID
+  ansible.builtin.command: "blkid -p -s UUID -o value {{ storage_disk.stdout }}"
+  register: storage_disk_uuid
+  changed_when: false
+
+- name: Persist and mount via filesystem UUID
+  ansible.posix.mount:
+    path: "{{ hospital_mount }}"
+    src: "UUID={{ storage_disk_uuid.stdout }}"
+    fstype: ext4
+    opts: defaults,nodev,nosuid,noexec
+    state: mounted
+
+- name: Create the SQLite directory on the mount
+  ansible.builtin.file:
+    path: "{{ hospital_mount }}/db"
+    state: directory
+    owner: hospital
+    group: hospital
+    mode: '0700'
