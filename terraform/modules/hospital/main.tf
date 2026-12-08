@@ -42,7 +42,6 @@ locals {
 resource "libvirt_network" "private" {
   name      = local.name
   autostart = true
-  ipv6      = false
   bridge    = { name = var.hospital.bridge }
   forward   = { mode = "nat" }
   ips       = [{ address = var.hospital.gateway, prefix = 24, family = "ipv4" }]
@@ -98,7 +97,7 @@ resource "libvirt_volume" "seed" {
   name     = "${local.name}-seed.iso"
   pool     = var.pool
   capacity = libvirt_cloudinit_disk.seed.size
-  target   = { format = { type = "raw" } }
+  target   = { format = { type = "iso" } }
   create   = { content = { url = libvirt_cloudinit_disk.seed.path } }
 
   lifecycle {
@@ -116,6 +115,7 @@ resource "libvirt_domain" "guest" {
   memory_unit = "MiB"
   os          = { type = "hvm", type_arch = "x86_64", type_machine = "q35" }
   destroy     = { graceful = true, shutdown = { timeout = 60 } }
+  features    = { acpi = true, apic = {} }
 
   devices = {
     disks = [
@@ -146,10 +146,12 @@ resource "libvirt_domain" "guest" {
       model  = { type = "virtio" }
       source = { network = { network = libvirt_network.private.name } }
     }]
-    consoles = [{ source = { pty = { path = "" } }, target = { type = "serial", port = 0 } }]
+    consoles = [{ target = { type = "serial", port = 0 } }]
   }
 
   lifecycle {
+    # Libvirt assigns the console PTY when the VM starts.
+    ignore_changes       = [devices.consoles[0].source]
     replace_triggered_by = [libvirt_volume.os, libvirt_volume.seed]
   }
 }

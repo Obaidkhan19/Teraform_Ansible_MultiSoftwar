@@ -81,3 +81,32 @@ The refreshed `.local/active-plan.txt` shows **10 additions, 0 changes and 0 del
 3. After the VMs boot, Ansible loads the guest firewall before starting NGINX, Kestrel or Node Exporter. The guest permits SSH, HTTP, HTTPS and exporter connections from its laptop gateway IP. Cloud-init and guest policy disable external IPv6 paths. Verify packet drops and service reachability in both directions after deployment.
 
 Paused for separate host firewall and active-plan approval. The live checks from checkpoint 2 are pending.
+
+## Checkpoint 4 — live deployment and lifecycle review, 2026-12-08
+
+### Firewalls, Terraform and deployment recovery
+
+- Confirmed the reviewed saved active plan matched the exact 10 create actions and that no interface used the lab prefix before loading the reviewed `inet mhlab` transaction. Confirmed no table already occupied that name. Compared the other table names before and after the load. A private network-namespace test verified the rollback `nft delete table inet mhlab` preserves an unrelated control table. Remove the table only when the lab guests are stopped or an equivalent policy protects them.
+- Libvirt 0.9.9 reported inconsistent post-apply values for the ISO format, the IPv6 flag and serial PTY paths. Used native ISO format, left the IPv6 attribute unset with IPv4-only network XML, and ignored only the automatically assigned console source. Verified both seed images byte-for-byte, the actual network XML and both domains before clearing the failed apply markers. Recovery plans created the remaining networks and VMs without deleting any resource.
+- On this host the first guest boots stalled before cloud-init. Enabled ACPI and APIC in place on both new VMs. The in-place plan changed two domains with zero additions and zero deletions. Both guests booted afterward and the live Terraform plan converged to a no-op. Both SSH keys matched their own VM console output and were pinned in the lab-only known-hosts file.
+- The workstation Docker credential helper required interactive unlocking. Started monitoring with an anonymous lab-only Docker config for the pinned public images. The renderer now makes the mounted output directories traversable inside the non-root containers while keeping the parent `.local` directory private.
+
+### Live checks against Hospitals 1 and 2
+
+- Laptop SSH, TLS certificate validation, HTTP redirect and HTTPS application health passed for both guests. HTTPS checks used the catalog hostname-to-address mapping. The optional workstation hosts block is still pending. Node Exporter was readable from the correct bridge source. Both guests fetched Ubuntu's signed release metadata over outbound HTTPS.
+- Cross-tenant connections to TCP 22, 443 and 9100 failed in both directions. The live host forwarding rule showed 18 dropped packets from the ordered-pair tests. Guest external interfaces had no IPv6 addresses or routes.
+- NGINX About returned MISS then HIT on both guests. Cookie requests bypassed cache and the dashboard returned `Cache-Control: no-store`.
+- All five Ansible playbooks repeated with zero changes, zero failures and zero unreachable hosts for both hospitals. Both live SQLite files passed the Ansible integrity check.
+- Took live SQLite backups and restored each into its own separate, newly created file under `~/.local/share/multi-hospital-lab/backups`. Both restores passed integrity and hospital-ID checks. Hospital 1's synthetic persistence marker survived. Its data filesystem UUID was recorded privately for the replacement test.
+- Prometheus reported both targets up. Grafana exposed `hospital-fleet`, `hospital-1` and `hospital-2` and reported the Prometheus datasource healthy.
+
+### Hospital 3 onboarding and approval previews
+
+- The catalog preview showed exactly one storage addition and five active additions, all for Hospital 3. The host policy gained only `10.80.3.0/24` in the hospital-specific set. Both apply operations succeeded with zero changes or deletions. Ansible targets Hospital 3 for this deployment.
+- Hospital 1 replacement preview `.local/hospital-1-replacement-plan.txt` shows **2 additions, 0 changes, 2 deletions** for replacing its disposable OS disk and the VM that depends on it. Its retained SQLite disk, network and seed remain attached or available for the replacement. Expect an interruption to Hospital 1 while it is rebuilt and redeployed.
+- Hospital 3 retirement preview `.local/hospital-3-retirement-plan.txt` shows **0 additions, 0 changes, 5 deletions** for its VM, private network, OS disk, cloud-init seed resource and seed ISO volume. The storage preview is a no-op and retains the Hospital 3 SQLite volume. The retirement workflow will then reconcile monitoring and remove the retired subnet from the lab firewall set.
+- Both previews are based on the same active-state revision. After one is applied, regenerate and compare the other preview before applying it. Neither destructive test has been applied.
+
+Hospital 3 completed all guest roles and the storage checks, and all five repeat playbooks reported zero changes and zero failures. Its TLS and cache checks passed. Its live SQLite backup also restored to a new file and passed integrity and hospital-ID checks. The three-hospital verifier checked all six ordered pairs. Cross-tenant TCP 22, 443 and 9100 remained blocked, while laptop access and outbound HTTPS passed on all three guests. Prometheus reported all three targets up. Grafana served the updated fleet dashboard and Hospital 3's individual dashboard, and its datasource returned live SQLite capacity metrics for all three hospitals. Both monitoring web ports were bound to laptop loopback. The post-onboarding Terraform plan reported no changes.
+
+At the checkpoint, the three VMs had 4.5 GiB RAM allocated in total. The laptop reported approximately 13 GiB available. Prometheus and Grafana used approximately 28 MiB and 114 MiB of memory at the sampling time.

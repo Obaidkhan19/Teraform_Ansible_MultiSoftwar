@@ -107,6 +107,11 @@ def render(hospitals, output, publish):
 
     template = json.loads((ROOT / "monitoring/templates/metrics.json").read_text())
     dashboards = output / "dashboards"
+    dashboards.mkdir(parents=True, exist_ok=True)
+    # The private .local parent protects host access. The bind mounts need to be
+    # traversable by the non-root monitoring users inside their containers.
+    for directory in (output, dashboards):
+        directory.chmod(0o755)
     fleet = Dashboard("hospital-fleet", "All Hospitals")
     fleet.stats([("Active hospitals", str(len(hospitals)), "short", "neutral"),
                  ("Healthy scrapes", 'sum(up{job="hospitals"} == bool 1) or vector(0)', "short", "neutral"),

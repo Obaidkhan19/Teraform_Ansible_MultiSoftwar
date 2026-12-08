@@ -8,7 +8,7 @@ case "$directory/" in "$PWD/"*) echo 'Use a backup directory outside the reposit
 ip=$(jq -er --arg id "$id" '.[$id].ip' .local/live-hospitals.json)
 mkdir -p "$directory"
 backup=$(mktemp "$directory/hospital-$id-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
-ssh -o BatchMode=yes "labadmin@$ip" bash -s > "$backup" <<'GUEST'
+ssh -o UserKnownHostsFile=.local/hospital-known-hosts -o BatchMode=yes "labadmin@$ip" bash -s > "$backup" <<'GUEST'
 set -eu
 sudo mountpoint -q /srv/hospital-data
 file=$(sudo -u hospital mktemp)

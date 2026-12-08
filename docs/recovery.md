@@ -16,6 +16,10 @@ A libvirt directory pool indexes image files. QCOW2 allocates blocks as writes o
 
 Run `scripts/backup.sh 1 /absolute/private/backup-directory`. The online SQLite backup API produces a consistent standalone file. The script opens the result in read-only mode on the workstation, verifies integrity and confirms that the database belongs to the selected hospital. Record the emitted path and retain copies on independent storage. A QCOW2 snapshot preserves virtual disk blocks. Terraform state records resource identity and relationships. Each serves a separate recovery purpose.
 
+For a restore check that keeps the live database online, use
+`python3 scripts/check-backup.py /absolute/private/backup-file 1 --restore-to /absolute/private/new-file.db`.
+The destination must be a new file. The check verifies integrity and the hospital ID again after restoring.
+
 For a restore drill, use a fresh retained disk for the same hospital ID in an isolated recovery environment. Review the backup and the existing destination, then obtain approval to run `scripts/restore.sh --approved-restore 1 /absolute/private/backup-file`. This stops the app, restores the database, verifies integrity and starts the app. A failed restore leaves the app stopped for investigation. Use the same preserved lab SSH trust and target mapping. Keep a backup of the destination before overwriting it.
 
 ## VM and disk recovery

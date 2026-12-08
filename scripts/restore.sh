@@ -10,7 +10,7 @@ backup=$(realpath "${3:?backup file required}")
 ip=$(jq -er --arg id "$id" '.[$id].ip' .local/live-hospitals.json)
 python3 scripts/check-backup.py "$backup" "$id"
 # Stream the backup to a temporary file as the application account.
-ssh -o BatchMode=yes "labadmin@$ip" 'sudo mountpoint -q /srv/hospital-data &&
+ssh -o UserKnownHostsFile=.local/hospital-known-hosts -o BatchMode=yes "labadmin@$ip" 'sudo mountpoint -q /srv/hospital-data &&
     sudo systemctl stop hospital &&
     sudo -u hospital bash -c '\''
       set -eu
