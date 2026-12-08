@@ -10,7 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 from urllib.error import URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--catalog-addresses", action="store_true",
@@ -21,7 +21,8 @@ context = ssl.create_default_context(cafile=".local/pki/ca.crt") if hospitals el
 
 
 def read(url, *, tls=None, headers=None):
-    with urlopen(Request(url, headers=headers or {}), context=tls, timeout=5) as response:
+    opener = build_opener(ProxyHandler({}), HTTPSHandler(context=tls))
+    with opener.open(Request(url, headers=headers or {}), timeout=5) as response:
         return response.read()
 
 

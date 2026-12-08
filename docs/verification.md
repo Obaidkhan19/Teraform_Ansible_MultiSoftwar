@@ -18,3 +18,14 @@ Record dates, command outputs and affected hospital IDs in STATUS.md. Use synthe
 | Monitoring failure | After approval to interrupt monitoring for one guest, stop Node Exporter. The active target should remain present with `up=0`, its fleet row should show Failed, absent metrics should display as missing, and HTTPS should still work. Start the exporter and confirm recovery. |
 | Hospital 3 lifecycle | Record live endpoints before and after add, rename/update, retire and reactivate. Check every ordered pair after add and reactivate. Use Prometheus active targets and Grafana search to verify membership and stable UID `hospital-3`. Preserve its SQLite disk and confirm Hospital 1 and 2 health during each change. |
 | Clean checkout and screenshots | Run the clean-checkout workflow against a dedicated lab or recover the original state securely. Capture Grafana fleet, individual hospital, and exporter failure views from the verified deployment. |
+
+## Isolated NGINX exercise
+
+With Hospital 2 deployed, run the exercise on its loopback interface. It starts two temporary Python backends on ports 18081 and 18082 and a separate NGINX process on 18080. The script checks both backends receive requests, stops one of its backends and checks that all requests reach the other. It discards its temporary configuration when finished. Both sample backends share one VM and demonstrate proxy failover within a single failure domain.
+
+```bash
+ssh -o UserKnownHostsFile=.local/hospital-known-hosts labadmin@10.80.2.10 \
+  'python3 - /usr/sbin/nginx' < docs/examples/nginx-failover.py
+```
+
+For libvirt 0.9.9, compare live domain XML or `virsh dominfo` with the catalog during a drift investigation. In a saved-state exercise, a refresh-only plan detected Hospital 3's changed runtime domain ID and each overlay's changed allocation, while the domain's memory field retained its saved value. Libvirt itself reported the new 1792 MiB limit. Use an isolated copy of the state for historical comparisons and avoid applying a plan produced from that copy.

@@ -41,6 +41,7 @@ jobs:
           for playbook in ansible/playbooks/*.yml; do ansible-playbook --syntax-check "$playbook"; done
           ansible-lint --offline ansible/playbooks
           python3 scripts/test-render.py
+          python3 -m py_compile scripts/*.py docs/examples/*.py
           for script in scripts/*.sh; do bash -n "$script"; done
           docker compose -f monitoring/compose.yml config --quiet
   application:

@@ -30,3 +30,18 @@ Add Hospital 3 as one JSON entry under the key `"3"`. Use `hospital3.lab.test`, 
 To retire Hospital 3, set its status to `retired` and keep its entry. Expect the active plan to remove the VM, OS disk, cloud-init media and network. Expect the storage plan to preserve its volume. Back up first and obtain explicit approval before applying the retirement. Reconcile hosts and rerun the plan after retirement if the firewall still contains the prior subnet, then review and apply the contracted rules. Reactivate by setting its status back to `active` and enrolling the new SSH host key. Prometheus history remains until retention expires. Grafana removes project-provisioned dashboards when the corresponding JSON disappears.
 
 SQLite disk purge is an independent recovery/retention operation. Inventory the volume and validate a backup before reviewing any deliberate removal of its Terraform protection. Grafana and Prometheus named volumes persist when their containers stop. Routine lab shutdown can stop the VMs and monitoring without deleting volumes.
+
+## Repeat from a checkout
+
+Clone the project into a fresh directory, then check out the intended branch and run the preview workflow above. On a new laptop, check the project names and address ranges before creating resources. On the same laptop with a running lab, restore both existing Terraform states and the lab-only SSH trust and CA material from private storage before planning. Preserve the existing generated monitoring bind mount if the monitoring containers are already running. A repeat deployment against the same lab should produce no unexpected infrastructure or Ansible changes.
+
+Required Ubuntu workstation utilities include `virsh`, `jq`, `openssl`, `genisoimage` or `xorriso`, `python3`, `nft` and an SSH client. The Docker and libvirt system sockets must be usable by the operator. Run commands from the repository root. Read both plans even when only one stack needs changes.
+
+When the managed hosts block has been installed, verify normal name resolution and trusted TLS.
+
+```bash
+getent ahostsv4 hospital1.lab.test
+curl --cacert .local/pki/ca.crt https://hospital1.lab.test/healthz
+curl --cacert .local/pki/ca.crt https://hospital2.lab.test/healthz
+python3 scripts/verify.py
+```
