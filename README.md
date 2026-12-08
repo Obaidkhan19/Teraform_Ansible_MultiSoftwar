@@ -25,13 +25,7 @@ flowchart TB
   VM2 -. outbound via gateway .-> Gate
 ```
 
-- [Clean-checkout deployment, onboarding and retirement](docs/deployment.md)
-- [Live verification and troubleshooting](docs/verification.md)
-- [Technical walkthrough and exercises](docs/learning.md)
-- [Backup, restore and state recovery](docs/recovery.md)
-- [Current checkpoint and evidence](STATUS.md)
-
-`hospitals.json` is the input for both Terraform roots. Terraform outputs the active set with derived bridge names, gateways and disk serials. The renderer uses that output to generate Ansible inventory, hosts entries, Prometheus targets and Grafana dashboards. Terraform provider v0.9.9 is pinned in both roots. The guests use Ubuntu 24.04 and the application targets .NET 10 LTS. [Libvirt release](https://github.com/dmacvicar/terraform-provider-libvirt/releases/tag/v0.9.9) · [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) · [Ubuntu package guidance](https://learn.microsoft.com/en-us/dotnet/core/install/linux-ubuntu-install)
+-  
 
 ## Run the lab
 
@@ -48,9 +42,3 @@ The storage stack owns the pool, base image and retained data volumes. The activ
 ![Grafana Hospital 2 dashboard with live system and SQLite metrics](docs/screenshots/hospital-2.png)
 
 ![Grafana showing a failed Hospital 2 exporter while the site remains enrolled](docs/screenshots/exporter-failure.png)
-
-## Testing and limits
-
-GitHub Actions runs Terraform formatting and validation, TFLint, Trivy config checks, Ansible checks, dashboard generation tests, and .NET unit tests. Follow the [live acceptance guide](docs/verification.md) for network isolation, cache behavior, exporter failure, and filesystem persistence. [STATUS.md](STATUS.md) records the current lab evidence.
-
-This is a laptop lab for synthetic data. The project uses local Terraform state, one shared host, a private CA, and local monitoring volumes. The firewall transaction is managed separately from the VMs and must be loaded before starting them after a host reboot. A production deployment would need independent failure domains, managed access, reliable backup retention and monitored recovery.
