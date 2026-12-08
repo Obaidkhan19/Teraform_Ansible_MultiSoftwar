@@ -1,0 +1,51 @@
+1. Stop the lab safely
+Run this setup in each new terminal before using the commands below.
+cd '/home/obaid-khan/Devops Projekt/terraform-ansible-multi-hospital-platform'  # Work from the repository root.
+export DOCKER_CONFIG="$PWD/.local/docker-public" LAB_GENERATED="$PWD/.local/generated"  # Use the lab's Docker config and existing monitoring files.
+docker compose -f monitoring/compose.yml stop prometheus grafana  # Stop monitoring and preserve its containers and data volumes.
+virsh -c qemu:///system shutdown mhlab-hospital-1  # Request a graceful shutdown of Hospital 1.
+virsh -c qemu:///system shutdown mhlab-hospital-2  # Request a graceful shutdown of Hospital 2.
+virsh -c qemu:///system list --all  # Repeat until both VMs show shut off before rebooting Ubuntu.
+2. Start the lab after an Ubuntu reboot
+Run the setup commands above first. The saved firewall file still lists the retired Hospital 3 subnet, so regenerate and review it before loading it. The VMs have autostart disabled.
+sudo systemctl start libvirtd.service docker.service  # Start the host services for the VMs and monitoring containers.
+scripts/plan.sh  # Regenerate the project firewall file from the current catalog and produce Terraform previews.
+less .local/forwarding.nft  # Confirm the file manages only inet mhlab and lists the two active hospital subnets.
+sudo nft -c -f .local/forwarding.nft && sudo nft -f .local/forwarding.nft  # Validate and load the isolation rules before starting guests.
+sudo nft list table inet mhlab  # Confirm the lab isolation table is loaded.
+virsh -c qemu:///system net-list --all  # Confirm the mhlab-hospital-1 and mhlab-hospital-2 networks are active.
+virsh -c qemu:///system start mhlab-hospital-1  # Boot Hospital 1 with its existing disks.
+virsh -c qemu:///system start mhlab-hospital-2  # Boot Hospital 2 with its existing disks.
+docker compose -f monitoring/compose.yml start prometheus grafana  # Start the existing monitoring containers.
+Stop before starting the VMs if the firewall load fails or either network is inactive. A routine reboot needs no Terraform apply.
+3. Check that the lab is healthy
+virsh -c qemu:///system list --all  # Confirm both hospital VMs are running.
+docker compose -f monitoring/compose.yml ps prometheus grafana  # Confirm both monitoring services are running.
+getent hosts hospital1.lab.test hospital2.lab.test  # Confirm normal hostname resolution to 10.80.1.10 and 10.80.2.10.
+curl -fsS --noproxy '*' --cacert .local/pki/ca.crt https://hospital1.lab.test/healthz  # Check Hospital 1 over trusted HTTPS and expect ok.
+curl -fsS --noproxy '*' --cacert .local/pki/ca.crt https://hospital2.lab.test/healthz  # Check Hospital 2 over trusted HTTPS and expect ok.
+python3 scripts/verify.py  # Check SSH, outbound access, isolation in both directions, Prometheus targets, and Grafana dashboards.
+4. Add Hospital 4 through the catalog
+Run this with the existing lab healthy. Hospital 4 will use 10.80.4.0/24, address 10.80.4.10, VM and network name mhlab-hospital-4, and hostname hospital4.lab.test.
+ip -4 route show table all  # Check that no existing route overlaps 10.80.4.0/24.
+virsh -c qemu:///system net-list --all  # Confirm the Hospital 4 network name is unused.
+docker network ls -q | xargs -r docker network inspect --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}'  # Check Docker subnets for overlap.
+jq -e 'if has("4") then error("Hospital 4 already exists") else .["4"] = {"name":"Hospital 4","hostname":"hospital4.lab.test","subnet":"10.80.4.0/24","ip":"10.80.4.10","vcpus":1,"memory_mib":1536,"os_gib":12,"data_gib":4,"status":"active"} end' hospitals.json > .local/hospitals.next && mv .local/hospitals.next hospitals.json  # Add Hospital 4 while preserving the existing entries.
+scripts/plan.sh  # Generate the storage plan, active plan, and expanded firewall file.
+less .local/storage-plan.txt  # Expect one addition for hospital-4-data.qcow2.
+less .local/active-plan.txt  # Expect five additions for Hospital 4 only, with zero changes and zero deletions.
+less .local/forwarding.nft  # Confirm the lab firewall covers Hospitals 1, 2, and 4.
+Proceed only if both plans match those counts and every addition belongs to Hospital 4.
+terraform -chdir=terraform/storage apply "$PWD/.local/storage.tfplan"  # Create Hospital 4’s retained SQLite disk first.
+sudo nft -c -f .local/forwarding.nft && sudo nft -f .local/forwarding.nft  # Load the expanded isolation policy before the new guest starts.
+sudo nft list table inet mhlab  # Confirm 10.80.4.0/24 is in the lab firewall set.
+terraform -chdir=terraform/active apply "$PWD/.local/active.tfplan"  # Create Hospital 4’s network, VM, OS disk, and cloud-init resources.
+Watch the VM console during first boot to obtain its SSH fingerprint. Press Ctrl+] to leave the console.
+virsh -c qemu:///system console mhlab-hospital-4  # Read the SSH host key fingerprint from cloud-init’s console output.
+ssh -o StrictHostKeyChecking=ask -o UserKnownHostsFile=.local/hospital-known-hosts labadmin@10.80.4.10  # Accept the host key only if its fingerprint matches the console, then exit SSH.
+scripts/deploy.sh  # Configure Hospital 4 and publish its Prometheus target and Grafana dashboard.
+python3 scripts/hosts-preview.py > .local/hosts.proposed  # Generate the proposed hosts file for the three active hospitals.
+diff -u /etc/hosts .local/hosts.proposed  # Confirm the only change is the Hospital 4 entry inside the managed block.
+sudoedit /etc/hosts  # Add 10.80.4.10 hospital4.lab.test inside the managed block and preserve unrelated entries.
+getent hosts hospital1.lab.test hospital2.lab.test hospital4.lab.test  # Confirm normal name resolution for all three active hospitals.
+python3 scripts/verify.py  # Verify all three sites are healthy and isolated, with matching Prometheus targets and Grafana dashboards.

@@ -1,0 +1,45 @@
+Terraform is an infrastructure-as-code tool. We used it to create the hospital VMs, private networks, and disks on Ubuntu through libvirt.
+
+Flow
+Hospital catalog → Terraform plan → Create storage → Load isolation rules → Create VMs and networks
+
+
+I kept each hospital’s IP address, VM size, and disk size in one catalog. Terraform reads that catalog and uses the same module to create a VM and private network for each active hospital. I split the project into two Terraform stacks. One manages the VMs and networks, and the other manages the SQLite data disks. That let me replace Hospital 1’s VM and OS disk while keeping its database. I verified that the original filesystem UUID and a test record survived the replacement.
+
+
+I’d add a new entry to the catalog, review both plans, create the data disk first, load the updated isolation rules, and then create the VM.
+
+
+
+
+
+hospitals.json	Lists each hospital’s ID, IP address, RAM, disk sizes, and status. This is the file you normally edit.
+
+
+terraform/modules/catalog/main.tf	Reads the list, checks the values, and calculates details like the gateway. It gives Terraform two lists: all hospitals and active hospitals.
+
+
+terraform/storage/main.tf	Creates the shared Ubuntu image and one separate SQLite disk for every hospital, including retired ones.
+
+
+terraform/active/main.tf	Reads your SSH public key and calls the hospital module once for each active hospital.
+
+terraform/modules/hospital/main.tf	Defines one hospital’s VM, private network, OS disk, and first-boot settings. It attaches the SQLite disk created by the storage stack.
+
+
+versions.tf in storage and active	Selects the libvirt provider version and tells Terraform to connect to libvirt on your laptop.
+.terraform.lock.hcl in both folders	Records the exact provider version and checksums so both stacks use the same verified plugin.
+terraform/examples/local-state/main.tf	Gives you a small practice example for learning Terraform state without creating VMs.
+
+
+Two scripts bring it together. scripts/plan.sh previews what Terraform wants to change. scripts/deploy.sh runs Ansible to configure the VMs and updates monitoring.
+
+
+What to do in common situations
+You want to…	What to do
+Stop a VM for now	Shut it down through libvirt. The VM, network, OS disk, and SQLite disk stay available. Start the same VM later.
+Remove a VM from the lab	Set that hospital’s status to "retired" in hospitals.json. Keep its entry. Review the plan before applying. The active plan removes its VM, network, OS disk, and boot setup. The storage plan should keep its SQLite disk. Reconcile monitoring and the managed hosts entries afterward.
+Add a new VM with a new database	Add a new ID in hospitals.json with status "active", a unique subnet and IP, and the sizes you want. Review both plans. Apply storage first, load the reviewed firewall rules, then apply active infrastructure. After SSH setup, run scripts/deploy.sh. Ansible prepares the new data disk and the app creates its SQLite database there.
+Bring back a retired hospital with its old data	Set the same ID back to "active". The active plan creates a fresh VM and OS disk. The VM attaches the existing SQLite disk for that ID.
+Change RAM or CPU	Edit memory_mib or vcpus for that hospital and review the plan. The VM may restart to pick up the change.
+Give SQLite more space	Back up the database, then review the data_gib change in the storage plan. If the plan proposes replacing the SQLite disk, stop there. Growing the virtual disk and growing the filesystem inside it are two separate steps.

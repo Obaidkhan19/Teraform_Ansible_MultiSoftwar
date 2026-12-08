@@ -1,4 +1,9 @@
 {
+  "_comment":  "Give Hospital 1 its own private IPv4 network and an Ubuntu VM. Give the VM one CPU, 1536 MiB of RAM, a 12 GiB OS disk, and its own 4 GiB SQLite data disk. Use its assigned address and my SSH public key on first boot."
+  ,
+
+  
+ 
   "1": {"name":"Hospital 1","hostname":"hospital1.lab.test","subnet":"10.80.1.0/24","ip":"10.80.1.10","vcpus":1,"memory_mib":1536,"os_gib":12,"data_gib":4,"status":"active"},
   "2": {"name":"Hospital 2","hostname":"hospital2.lab.test","subnet":"10.80.2.0/24","ip":"10.80.2.10","vcpus":1,"memory_mib":1536,"os_gib":12,"data_gib":4,"status":"active"},
   "3": {"name":"Hospital 3","hostname":"hospital3.lab.test","subnet":"10.80.3.0/24","ip":"10.80.3.10","vcpus":1,"memory_mib":1536,"os_gib":12,"data_gib":4,"status":"retired"}

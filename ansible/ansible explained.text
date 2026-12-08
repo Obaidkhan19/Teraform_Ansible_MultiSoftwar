@@ -1,0 +1,44 @@
+nsible
+Definition. Ansible is a configuration and deployment tool. We used it to connect to the VMs over SSH and set up what runs inside them.
+
+Flow
+Terraform output → Ansible inventory → Wait for SSH → Secure VM → Mount data disk → Deploy app → Verify
+
+After Terraform created the VMs, I generated the Ansible inventory from its output. The playbooks first wait for SSH and apply the guest firewall. Then they identify and mount the correct SQLite disk, install the .NET runtime, and deploy the app with NGINX, TLS, and Node Exporter. I used reusable roles so each hospital gets the same setup with its own settings. I ran the playbooks a second time and verified that they reported zero changes.
+
+
+The storage role finds the retained disk by its serial number and mounts its existing filesystem. The redeployed app then uses the original SQLite database.
+
+
+ansible/ansible.cfg	Tells Ansible where to find roles and to verify SSH keys using the lab’s known-hosts file.
+ansible/requirements.yml	Lists the Ansible add-on used to mount disks.
+playbooks/bootstrap.yml	Waits for SSH and for Ubuntu’s first-boot setup to finish.
+playbooks/security.yml	Applies the guest firewall and requires SSH key login.
+playbooks/provision.yml	Installs utilities and the .NET runtime, then prepares and mounts the SQLite disk.
+playbooks/deploy.yml	Deploys the app, TLS, NGINX, and Node Exporter, one hospital at a time.
+playbooks/verify.yml	Checks that the correct disk is mounted, SQLite passes its integrity check, and the app responds.
+playbooks/group_vars/hospitals.yml	Sets paths shared by every hospital, including the data mount and the locations of the app build and certificates.
+.local/generated/inventory.json	Lists the active VMs and their SSH addresses. It is generated from Terraform’s output.
+
+
+
+
+Role under ansible/roles/	
+common	Installs basic tools and creates the account that runs the app.
+storage	Finds the right data disk by serial. It formats a blank disk and mounts an existing ext4 filesystem by UUID, preserving its data.
+dotnet	Installs the ASP.NET Core runtime on the VM.
+firewall	Writes and loads the guest firewall rules.
+security	Sets up key-only SSH login and reloads SSH when the policy changes.
+application	Copies the app, writes its settings, and creates the hospital service. The service requires the data disk mount before starting.
+tls	Copies the hospital’s signed certificate and private key onto the VM.
+nginx	Configures HTTPS, forwards requests to the app, and caches the public About page.
+node_exporter	Starts the metrics service that Prometheus reads.
+
+
+
+Situation	
+Add a new hospital	Create it through Terraform and verify its SSH host key. Then run scripts/deploy.sh. It generates the inventory and runs the playbooks for the active hospitals.
+Replace a VM and keep its data	Reattach the retained disk through Terraform, verify the replacement VM’s new SSH key, and run scripts/deploy.sh. The storage role mounts the existing filesystem, and the app uses the existing SQLite database.
+Update the app	Run scripts/deploy.sh. It builds the app once on the laptop, copies it to the active VMs, and restarts the app where needed.
+Retire a hospital	Set it to retired through the catalog and apply the reviewed Terraform plan. Then run scripts/deploy.sh to refresh the inventory and monitoring.
+Check whether deployment worked	Look at the Ansible recap for failures. verify.yml checks the app and SQLite inside the VM. python3 scripts/verify.py checks HTTPS, isolation, and monitoring from the laptop.
