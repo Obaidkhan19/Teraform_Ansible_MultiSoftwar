@@ -65,3 +65,19 @@ The proposed firewall transaction is in `.local/forwarding.nft`. It has its own 
 - Run the live clean-checkout exercise. Publish the repository and verify hosted CI after the deployment review.
 
 Terraform apply, host firewall changes and destructive infrastructure actions are awaiting approval.
+
+## Checkpoint 3 — retained storage applied and active plan refreshed, 2026-12-08
+
+The approved saved storage plan applied successfully with 4 additions, 0 changes and 0 deletions. The refreshed storage plan is a no-op. The original reviewed storage plan is retained at `.local/storage-applied-plan.txt`.
+
+Read-only libvirt inspection confirmed that the dedicated `multi-hospital-lab` pool is running and persistent. The pool contains the Ubuntu base image `noble-amd64.qcow2` at 3.50 GiB virtual capacity and the two thin-provisioned 4 GiB volumes `hospital-1-data.qcow2` and `hospital-2-data.qcow2`. The libvirt XML confirms QCOW2 format and the paths match Terraform storage outputs. SQLite initialization and VM boot remain live checks.
+
+The refreshed `.local/active-plan.txt` shows **10 additions, 0 changes and 0 deletions**. Each hospital gets one network, one 1 vCPU / 1536 MiB VM, one 12 GiB copy-on-write OS disk, one cloud-init seed resource and one CD-ROM seed volume. The plan JSON was checked against the live storage outputs. The two OS overlays reference the verified base path and each VM attaches its own existing retained disk. Libvirt still lists zero VMs and only the existing default network.
+
+### Isolation before startup
+
+1. After firewall approval, check the proposed `.local/forwarding.nft` with `sudo nft -c -f .local/forwarding.nft` on the laptop, then load it with `sudo nft -f .local/forwarding.nft`. Verify `inet mhlab` with `sudo nft list table inet mhlab` before applying the active plan. The file passed an isolated namespace check.
+2. The project forward chain drops bridge-to-bridge traffic in either direction and drops traffic from a project bridge to either hospital subnet, `10.80.1.0/24` and `10.80.2.0/24`. It also drops forwarded IPv6 entering or leaving a project bridge. Laptop-originated management and scraping use each bridge gateway.
+3. After the VMs boot, Ansible loads the guest firewall before starting NGINX, Kestrel or Node Exporter. The guest permits SSH, HTTP, HTTPS and exporter connections from its laptop gateway IP. Cloud-init and guest policy disable external IPv6 paths. Verify packet drops and service reachability in both directions after deployment.
+
+Paused for separate host firewall and active-plan approval. The live checks from checkpoint 2 are pending.
